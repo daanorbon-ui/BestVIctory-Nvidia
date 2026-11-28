@@ -1,4 +1,4 @@
-# betterVIctory-Nvidia
+# BestVIctory-Nvidia
 
 An experimental Windows compatibility layer for an Xbox Series title, built on [VIctory-NVIDIA](https://github.com/trustno1-coder/VIctory-NVIDIA), [foxhound](https://github.com/readmet3xt-lab/foxhound), and [VIctory](https://github.com/Marvisak/VIctory).
 

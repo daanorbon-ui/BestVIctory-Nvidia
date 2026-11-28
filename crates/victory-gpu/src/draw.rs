@@ -3207,6 +3207,11 @@ impl State {
             )
         };
 
+        // Retryable work shares one CPU allowance across all passes/threads in
+        // this frame. Keep bake inputs exempt: the consuming draw cannot retry.
+        // The lease refunds unused time and charges single-texture overruns.
+        let staging_lease = if !baking && !required { crate::streaming_budget::acquire(frame) } else { None };
+        let span = staging_lease.as_ref().map_or(span, |lease| span.min(lease.remaining()));
         let began = std::time::Instant::now();
         HEAP_TEXTURE_REST[7].fetch_add(began.duration_since(entered).as_nanos() as u64, Ordering::Relaxed);
         // The frame's pass, the early one, or the one before a bake.
@@ -3223,7 +3228,7 @@ impl State {
         let mut tells = Tells { host, told: Vec::with_capacity(Tells::BATCH) };
         use crate::descriptor::host::Told;
         for ((index, write), knew) in due.into_iter().zip(known) {
-            let at_time = began.elapsed() > span;
+            let at_time = began.elapsed() >= span;
             if at_time || SPENT.load(Ordering::Relaxed) >= bytes_at_most {
                 HEAP_TEXTURE_PASSES[if at_time { 6 } else { 7 }].fetch_add(1, Ordering::Relaxed);
                 served = false;

@@ -1,0 +1,67 @@
+EXPERIMENTAL DRIVING PROFILE: i7-7700K / RTX 3060 12 GB / 16 GB RAM
+
+Purpose
+Reduce bursts of retryable texture-staging CPU work while driving. Target
+20 rendered fps, with 15 fps as a test fallback. These are goals, not measured
+results. No gameplay performance or absence of stutters has been established.
+
+Code changes
+streaming_budget.rs adds an opt-in time allowance shared between texture
+passes/recording threads in a frame. Unused reservations are returned and
+single-texture overruns are charged. Stale frame completions cannot refund a
+new frame. Mandatory bake inputs remain exempt. Preprocessing and one large
+texture can still exceed the allowance. Deferred slots use the existing queue.
+Without VICTORY_TEXTURE_FRAME_MS, existing launches keep their normal budget.
+
+The launcher uses Series S, DLSS Quality when configured, frame generation
+off, a 20 fps cap, 6 ms retryable staging allowance and worker pools
+THIN/UNDER/LAND/VIEW/PIPELINE = 4/2/2/2/2. Pool sizes and the 6 ms setting need
+A/B measurements; fewer workers may be slower and textures may appear later.
+Shader and known-pipeline prewarm use two jobs before launch. Saved F1 settings
+are ignored for this profile without removing the user's settings file.
+
+Build
+Install MSVC x64/x86 C++ tools and a Windows SDK. Use a Visual Studio x64
+developer terminal and the Rust version in rust-toolchain.toml (1.98.1).
+From the repository root:
+  cargo build --release --locked -p victory -j 2
+
+Check without game files:
+  powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\play-driving-7700k.ps1 -Check
+
+Start with your own game files outside the repository:
+  powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\play-driving-7700k.ps1 -Exe 'D:\YourGame\game_scarlett_master.exe'
+
+Options
+-Fps 15: test a 15 fps cap.
+-NoSharedTextureBudget: disable only the shared budget for comparison; the
+per-pass staging limit remains the same.
+-StockWorkers: omit the worker overrides for a separate comparison.
+-TextureFrameMs 10: allow more staging if textures appear too late at 6 ms.
+-WarmOnly: prewarm without starting the game.
+-SkipWarm: skip prewarm for controlled tests.
+Restart using this script; F1 restarts do not carry its -More overrides.
+Get-NVIDIA-DLSS.cmd fetches NVIDIA runtime files from NVIDIA separately.
+
+Validation on 2026-11-28
+- Windows release built successfully using Rust 1.98.1 and MSVC 14.51.36231.
+- Four native Windows tests of budget accounting passed.
+- Executable version/help, shader/warm command help and profile -Check passed.
+- Built-in upscaler-check --device loaded Streamline v2.14.16 and ran DLSS
+  three times on test textures using an RTX 3060. This is not a gameplay test.
+- Launcher fixture checks passed: saved settings preserved/ignored as intended,
+  20 fps maps to 50000 us, prewarm uses two jobs and errors prevent launch.
+- Existing unrelated dead-code/dropping-copy-types warnings remain.
+
+Driving measurements still needed
+Use the same save, camera, route and five-minute duration. Include a busy
+intersection and fast driving into a new area. Compare the first and repeated
+rides. Measure rendered fps, p99 frame time, maximum frame time and number of
+frames above 100 ms. A p99 below 66.7 ms does not guarantee every frame meets
+15 fps. Logs in %LOCALAPPDATA%\victory\logs include frame-pacing mean/max/bands.
+Change one setting at a time. A frame cap cannot fix long streaming stalls.
+
+GitHub scope
+Include the changed/new Rust module, its integration, the two launcher scripts
+and this document. Do not add target/, nvidia-sdk/, local configuration, caches
+or game files; they are excluded by the repository's existing ignore rules.
